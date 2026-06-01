@@ -1,4 +1,4 @@
-# Claude Code Safer Setup
+# Claude Secret Guardrails
 
 Stop Claude Code's built-in tools from reading `.env`, secrets, and credential files, using permission `deny` rules in `~/.claude/settings.json`. A copy-paste starting point you can drop into any setup.
 
