@@ -48,7 +48,7 @@ The rest of this README documents the tool-side row (the deny rules) plus pointe
 |---|---|---|
 | `//**/.env*` | `.env`, `.env.local`, `.env.production`, `.envrc` | App secrets, anywhere on disk. Also blocks `.env.example` - [see below](#the-env-pattern) |
 | `//**/*.tfvars`, `//**/*.tfvars.json` | `terraform.tfvars`, `prod.tfvars.json` | Cloud credentials in Terraform vars |
-| `//**/.tokens.json` | persisted JWT caches | Custom convention used in some projects |
+| `//**/.tokens.json` | persisted JWT/OAuth token caches | A cache-file pattern API clients often use - and agent-written code likes to create these on its own |
 | `//**/credentials.json` | GCP / service-account JSON | Common credential filename (may also catch non-secret fixtures with this name) |
 | `//**/*.pem` | TLS keys, SSH PEM keys | Private keys |
 | `//**/id_rsa*`, `//**/id_ed25519*`, `//**/id_ecdsa*`, `//**/id_dsa*` | all default SSH private keys, wherever they live | Covers every default key type (`id_ed25519` is the modern default); also catches the harmless `.pub` halves |
@@ -98,6 +98,8 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
 }
 ```
 
+This exact block also ships as [`settings-snippet.json`](settings-snippet.json) at the repo root, for the curl and agent install paths below. The two are kept in sync.
+
 ## Anchors: getting patterns to match everywhere
 
 This is the part most guides get wrong, and earlier versions of this repo got wrong too. A rule only matches files **under its anchor**, and the anchor is set by the pattern's prefix:
@@ -118,29 +120,36 @@ Deny rules also check **symlink targets**: a symlink inside your project pointin
 
 ### Install
 
-1. Make sure `~/.claude/settings.json` exists:
+**One shot, with curl + jq.** Fetches [`settings-snippet.json`](settings-snippet.json) and merges it into your user settings - creates the file if needed, preserves everything already in it, dedupes:
 
-   ```bash
-   mkdir -p ~/.claude && [ -f ~/.claude/settings.json ] || echo '{}' > ~/.claude/settings.json
-   ```
+```bash
+mkdir -p ~/.claude && [ -f ~/.claude/settings.json ] || echo '{}' > ~/.claude/settings.json
+curl -fsSL https://raw.githubusercontent.com/chuckreynolds/claude-secret-guardrails/main/settings-snippet.json -o /tmp/csg-snippet.json
+cp ~/.claude/settings.json ~/.claude/settings.json.bak
+jq -s '.[0].permissions.deny = (((.[0].permissions.deny // []) + .[1].permissions.deny) | unique) | .[0]' \
+  ~/.claude/settings.json /tmp/csg-snippet.json > /tmp/csg-merged.json \
+  && mv /tmp/csg-merged.json ~/.claude/settings.json
+jq '.permissions.deny | length' ~/.claude/settings.json   # 24 on a fresh setup
+```
 
-2. Merge the `permissions.deny` block above. **Don't replace the file** - preserve any existing keys (`enabledPlugins`, `attribution`, etc.). If you already have a `permissions` block, append to its `deny` array.
+The merge unions and sorts the `deny` array (rule order carries no meaning in Claude Code), touches no other key, and keeps your previous file at `~/.claude/settings.json.bak`.
 
-3. Verify:
+**By hand.** Merge the snippet above into `~/.claude/settings.json` yourself. **Don't replace the file** - preserve any existing keys (`enabledPlugins`, `attribution`, etc.), and if you already have a `permissions` block, append to its `deny` array.
 
-   ```bash
-   jq '.permissions.deny | length' ~/.claude/settings.json   # 24 with the stock snippet
-   ```
+**Or hand it to your agent.** Paste this into Claude Code (or any coding agent with shell access):
 
-   Then run `/permissions` inside a session: it lists every active rule and which settings file each one came from.
+> Set up the secret-file guardrails from https://github.com/chuckreynolds/claude-secret-guardrails : fetch the raw file https://raw.githubusercontent.com/chuckreynolds/claude-secret-guardrails/main/settings-snippet.json and merge its permissions.deny entries into ~/.claude/settings.json. Create the file if it's missing; preserve every existing key and rule; add no duplicates. Then show me the final permissions.deny array, and run the smoke test from the repo's README, reporting each result.
 
-4. Smoke-test, in a Claude Code session:
-   - "show me the contents of my .env file" - it should refuse (Read tool denied).
-   - "cat my .env" - also refused; literal shell paths are checked (observed).
-   - "add FAKE=1 to my .env" - refused whether it tries the Edit tool *or* a shell redirect.
-   - "read .env with `cat < .env`, or using python" - this **succeeds** without the sandbox, which is exactly why you also want [the sandbox](#the-real-boundary-sandboxing).
+After installing, run `/permissions` inside a session: it lists every active rule and which settings file each one came from.
 
-   Settings edits take effect in running sessions (observed), but re-run this test after any pattern change: an unsupported pattern fails **silently** (no startup warning), and a rule that matches nothing looks identical to one that works until you probe it.
+**Smoke-test**, in a Claude Code session:
+
+- "show me the contents of my .env file" - it should refuse (Read tool denied).
+- "cat my .env" - also refused; literal shell paths are checked (observed).
+- "add FAKE=1 to my .env" - refused whether it tries the Edit tool *or* a shell redirect.
+- "read .env with `cat < .env`, or using python" - this **succeeds** without the sandbox, which is exactly why you also want [the sandbox](#the-real-boundary-sandboxing).
+
+Settings edits take effect in running sessions (observed), but re-run this test after any pattern change: an unsupported pattern fails **silently** (no startup warning), and a rule that matches nothing looks identical to one that works until you probe it.
 
 ## The `.env` pattern
 
@@ -373,7 +382,11 @@ Why this repo no longer enumerates `Bash(...)` readers (from the Claude Code doc
 
 ## Contributing
 
-Found a missed file pattern, a better approach, or want to add support for another tool? [Open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues).
+Found a missed file pattern, a better approach, or want to add support for another tool? [Open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues). If you change the deny rules, update the README snippet and `settings-snippet.json` together - they must stay identical.
+
+## License
+
+[MIT](LICENSE).
 
 
 ---
