@@ -10,7 +10,7 @@ Add a `permissions.deny` block to your global Claude Code settings to make the b
 
 It is **not** a shell boundary, even though current builds also check literal file paths inside Bash commands against these rules (a plain `cat .env` gets refused). That check is command-string analysis: an input redirect (`cat < .env`) or any subprocess that opens the file itself (`python -c`, a compiled binary) walks straight past it. For the shell side, enable the [sandbox](#the-real-boundary-sandboxing). And remember the real backstop: **keep secrets out of the repo and out of the shell environment** - permission rules reduce risk, they are not a security boundary.
 
-> Everything on this page was verified against Claude Code **v2.1.215** (July 2026). Claims cite the [permissions docs](https://code.claude.com/docs/en/permissions) where the behavior is documented; anything marked *observed* is live-tested behavior that is not (yet) a documented contract. Rule semantics have changed across versions - re-run the [smoke test](#install) after upgrades and after any pattern edit.
+> Everything on this page was verified against Claude Code **v2.1.215** on macOS (July 2026). Claims cite the [permissions docs](https://code.claude.com/docs/en/permissions) where the behavior is documented; anything marked *observed* is live-tested behavior that is not (yet) a documented contract. Rule semantics have changed across versions - re-run the [smoke test](#install) after upgrades and after any pattern edit.
 
 ## Why
 
@@ -49,7 +49,7 @@ The rest of this README documents the tool-side row (the deny rules) plus pointe
 | `//**/.env*` | `.env`, `.env.local`, `.env.production`, `.envrc` | App secrets, anywhere on disk. Also blocks `.env.example` - [see below](#the-env-pattern) |
 | `//**/*.tfvars`, `//**/*.tfvars.json` | `terraform.tfvars`, `prod.tfvars.json` | Cloud credentials in Terraform vars |
 | `//**/.tokens.json` | persisted JWT caches | Custom convention used in some projects |
-| `//**/credentials.json` | GCP / service-account JSON | Common credential filename |
+| `//**/credentials.json` | GCP / service-account JSON | Common credential filename (may also catch non-secret fixtures with this name) |
 | `//**/*.pem` | TLS keys, SSH PEM keys | Private keys |
 | `//**/id_rsa*`, `//**/id_ed25519*`, `//**/id_ecdsa*`, `//**/id_dsa*` | all default SSH private keys, wherever they live | Covers every default key type (`id_ed25519` is the modern default); also catches the harmless `.pub` halves |
 | `~/.ssh/**` | your whole SSH dir | Custom-named keys, `config`, `known_hosts` - things the `id_*` globs miss |
@@ -132,6 +132,8 @@ Deny rules also check **symlink targets**: a symlink inside your project pointin
    jq '.permissions.deny | length' ~/.claude/settings.json   # 24 with the stock snippet
    ```
 
+   Then run `/permissions` inside a session: it lists every active rule and which settings file each one came from.
+
 4. Smoke-test, in a Claude Code session:
    - "show me the contents of my .env file" - it should refuse (Read tool denied).
    - "cat my .env" - also refused; literal shell paths are checked (observed).
@@ -168,9 +170,11 @@ Earlier versions of this repo whitelisted `.env.example` with an extglob pattern
 
 Under gitignore semantics the exception is not expressible at all: there is no in-pattern negation, and an `allow` rule cannot carve a hole in a `deny` (deny always wins). So the honest options are:
 
-- **Lock it all down** (this repo's default): `//**/.env*` blocks the example file too. Claude can still see placeholder context via the shell (`cat .env.example`), which these rules never governed.
-- **Rename the example file** so it doesn't start with `.env` - e.g. `example.env` or `env.example` - and it stays readable by the Read tool while everything real stays blocked.
+- **Lock it all down** (this repo's default): `//**/.env*` blocks the example file too - including `cat .env.example`, since literal shell paths are checked against the same rules (observed). When Claude needs placeholder context, paste the relevant lines, or:
+- **Rename the example file** so it doesn't start with `.env` - e.g. `example.env` or `env.example` - and it stays fully readable while everything real stays blocked.
 - **Enumerate real names** in the deny list (`.env`, `.env.local`, ...) and leave the rest readable. Don't: it fails open on any suffix you didn't think of, which is the wrong direction for a guardrail.
+
+If a hard deny is too blunt for your workflow, an `ask` rule prompts instead of refusing outright - but for secret files, approval fatigue makes `deny` the safer default.
 
 ## A note on `Bash(cat ...)` denies
 
@@ -217,7 +221,7 @@ A file-only deny list closes the door and leaves the window open. In most projec
 Mitigations, roughly in order:
 
 - **Don't export real secrets into the shell Claude Code runs in.** Load them only in the subprocess that needs them (e.g. `dotenv run -- ...`) rather than `source .env` in your interactive shell.
-- Set **`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`** to strip Anthropic and cloud-provider credentials from subprocess environments (see Claude Code's [env-var reference](https://code.claude.com/docs/en/settings) for the exact value). Note it targets known cloud/Anthropic creds, not arbitrary app secrets you set yourself.
+- Set **`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`** to strip Anthropic and cloud-provider credentials from subprocess environments (see Claude Code's [env-var reference](https://code.claude.com/docs/en/env-vars) for the exact value). Note it targets known cloud/Anthropic creds, not arbitrary app secrets you set yourself.
 - Use a secret manager so secrets are fetched at point-of-use, not left resident in the environment.
 
 ## What this does NOT stop
@@ -308,7 +312,7 @@ Create `~/.claude/rules/preferences.md`:
 - Read files that may contain secrets - ask first
 ```
 
-If Claude needs to know which env vars a service expects, the placeholder file is the answer: let it `cat .env.example` in the shell (the deny rules never governed shell reads), or commit the example under a name the rules don't match, like `example.env`.
+If Claude needs to know which env vars a service expects, commit the placeholder under a name the deny rules don't match, like `example.env`, or paste the relevant lines into the conversation. With the rules above, even `cat .env.example` is refused - literal shell paths are checked against `Read()` denies (observed).
 
 ## Customize
 
