@@ -357,7 +357,9 @@ The home-dir rows use the `~/` anchor on purpose: a `**/.ssh/**`-style pattern i
 | `<project>/.claude/settings.json` | That repo, for everyone | User can edit | committed |
 | `<project>/.claude/settings.local.json` | That repo, just you | User can edit | gitignored |
 
-Deny rules **merge** across all sources (they don't replace each other), and deny always wins over allow. Put org policy in managed settings, personal defaults in `~/.claude/`, and repo-specific conventions in the project files. One anchoring nuance: a `/path` pattern resolves relative to the settings file that defines it, so the same rule reaches different places depending on which of these files it lives in - another reason this repo's rules use explicit `//` and `~/` anchors.
+Deny rules **merge** across all sources (they don't replace each other), and deny always wins over allow. Put org policy in managed settings, personal defaults in `~/.claude/`, and repo-specific conventions in the project files.
+
+This repo dogfoods the project-settings row: the same deny rules ship as its own [`.claude/settings.json`](.claude/settings.json), so any session opened in a fresh clone - including a claude.ai/code cloud session, where your local `~/.claude/settings.json` doesn't apply - has them active and ready for the smoke test. One anchoring nuance: a `/path` pattern resolves relative to the settings file that defines it, so the same rule reaches different places depending on which of these files it lives in - another reason this repo's rules use explicit `//` and `~/` anchors.
 
 ## How permission rules work
 
@@ -382,7 +384,7 @@ Why this repo no longer enumerates `Bash(...)` readers (from the Claude Code doc
 
 ## Contributing
 
-Found a missed file pattern, a better approach, or want to add support for another tool? [Open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues). If you change the deny rules, update the README snippet and `settings-snippet.json` together - they must stay identical.
+Found a missed file pattern, a better approach, or want to add support for another tool? [Open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues). If you change the deny rules, update the README snippet, `settings-snippet.json`, and `.claude/settings.json` together - all three must stay identical.
 
 ## License
 

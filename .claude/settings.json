@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/.env*)",
+      "Edit(//**/.env*)",
+      "Read(//**/*.tfvars)",
+      "Edit(//**/*.tfvars)",
+      "Read(//**/*.tfvars.json)",
+      "Edit(//**/*.tfvars.json)",
+      "Read(//**/.tokens.json)",
+      "Edit(//**/.tokens.json)",
+      "Read(//**/credentials.json)",
+      "Edit(//**/credentials.json)",
+      "Read(//**/*.pem)",
+      "Edit(//**/*.pem)",
+      "Read(//**/id_rsa*)",
+      "Edit(//**/id_rsa*)",
+      "Read(//**/id_ed25519*)",
+      "Edit(//**/id_ed25519*)",
+      "Read(//**/id_ecdsa*)",
+      "Edit(//**/id_ecdsa*)",
+      "Read(//**/id_dsa*)",
+      "Edit(//**/id_dsa*)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Read(~/.aws/credentials)",
+      "Edit(~/.aws/credentials)"
+    ]
+  }
+}
