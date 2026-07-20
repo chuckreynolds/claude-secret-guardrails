@@ -30,7 +30,7 @@ The point of the layered setup is to shrink each of these. No single rule closes
 | Layer | What it does | Boundary? |
 |---|---|---|
 | `preferences.md` | Nudges Claude not to *try* | No - guidance only |
-| `Read`/`Edit`/`Write` deny (this repo) | Built-in file tools refuse the file | Hard gate, **for those tools only** |
+| `Read`/`Edit` deny (this repo) | Built-in file tools refuse the file (`Edit` covers Write too) | Hard gate, **for those tools only** |
 | **Sandbox `denyRead`** | OS-level read-block for all Bash subprocesses | **Yes** - the real shell-side boundary |
 | Sandbox network allowlist | Limits where commands can connect | Partial (no TLS inspection) |
 | Env scrub / env hygiene | Keeps secrets out of inherited subprocess env | Mitigation |
@@ -49,7 +49,7 @@ The rest of this README documents the tool-side row (the deny rules) plus pointe
 | `**/*.pem` | TLS keys, SSH PEM keys | Private keys |
 | `**/id_rsa*`, `**/id_ed25519*`, `**/id_ecdsa*`, `**/id_dsa*` | all default SSH private keys | Covers every default key type, not just RSA (`id_ed25519` is the modern default) |
 
-Each pattern gets three rules: `Read(...)`, `Edit(...)`, `Write(...)`. (`Write` also stops Claude *creating* a malicious one in your tree.) These apply to Claude Code's built-in file tools, which is the only path they can fully close. Shell reads are the sandbox's job - see [The real boundary](#the-real-boundary-sandboxing) and [the footnote on Bash denies](#a-note-on-bashcat--denies).
+Each pattern gets two rules: `Read(...)` and `Edit(...)`. There is deliberately **no** `Write(...)` rule - file-permission checks only honor `Read()` and `Edit()`, and a single `Edit()` rule already covers *every* built-in file-editing tool (Edit, Write, NotebookEdit, and any future one), so it stops Claude modifying an existing secret file **and** creating a malicious one in your tree. Adding a `Write(...)` deny does nothing except emit a startup warning that the rule is unmatched. These apply to Claude Code's built-in file tools, which is the only path they can fully close. Shell reads are the sandbox's job - see [The real boundary](#the-real-boundary-sandboxing) and [the footnote on Bash denies](#a-note-on-bashcat--denies).
 
 ## The settings.json snippet
 
@@ -59,39 +59,30 @@ Each pattern gets three rules: `Read(...)`, `Edit(...)`, `Write(...)`. (`Write` 
     "deny": [
       "Read(**/.env?(.!(example)))",
       "Edit(**/.env?(.!(example)))",
-      "Write(**/.env?(.!(example)))",
 
       "Read(**/*.tfvars)",
       "Edit(**/*.tfvars)",
-      "Write(**/*.tfvars)",
 
       "Read(**/.tokens.json)",
       "Edit(**/.tokens.json)",
-      "Write(**/.tokens.json)",
 
       "Read(**/credentials.json)",
       "Edit(**/credentials.json)",
-      "Write(**/credentials.json)",
 
       "Read(**/*.pem)",
       "Edit(**/*.pem)",
-      "Write(**/*.pem)",
 
       "Read(**/id_rsa*)",
       "Edit(**/id_rsa*)",
-      "Write(**/id_rsa*)",
 
       "Read(**/id_ed25519*)",
       "Edit(**/id_ed25519*)",
-      "Write(**/id_ed25519*)",
 
       "Read(**/id_ecdsa*)",
       "Edit(**/id_ecdsa*)",
-      "Write(**/id_ecdsa*)",
 
       "Read(**/id_dsa*)",
-      "Edit(**/id_dsa*)",
-      "Write(**/id_dsa*)"
+      "Edit(**/id_dsa*)"
     ]
   }
 }
@@ -249,7 +240,7 @@ Test cases (verified against picomatch with `{dot:true}`):
 | `.env.template` | blocked |
 | `.env.dist` | blocked |
 
-Note the last three: only `.env.example` is whitelisted. Other common template names (`.env.sample`, `.env.template`, `.env.dist`) are treated as secrets and blocked. If your project commits one of those as the placeholder file, either rename it to `.env.example` or widen the exception (e.g. `**/.env?(.@(local|prod)).!(example|sample|template|dist)` - test any change against picomatch first, these get fiddly fast).
+Note the last three: only `.env.example` is whitelisted. Other common template names (`.env.sample`, `.env.template`, `.env.dist`) are treated as secrets and blocked. If your project commits one of those as the placeholder file, either rename it to `.env.example` or widen the exception to whitelist more placeholder names: `**/.env?(.!(example|sample|template|dist))` (verified against picomatch - allows `.env.example`/`.sample`/`.template`/`.dist`, still blocks bare `.env` and real files like `.env.local`). Test any change against picomatch before trusting it - these get fiddly fast, and it's easy to write a "widened" pattern that accidentally stops matching bare `.env` and leaves it readable.
 
 Why allow `.env.example`? It's intended to be committed and contains *placeholder* values - letting Claude read it gives useful context (which env vars a service expects, default values, format hints) without exposing real secrets.
 
@@ -283,7 +274,7 @@ Create `~/.claude/rules/preferences.md`:
 
 ## Customize
 
-**Add patterns** for your project's secret-file conventions. For each, add `Read(...)`, `Edit(...)`, and `Write(...)` (and, if you run the hook, add the filename fragment to its regex). Common additions:
+**Add patterns** for your project's secret-file conventions. For each, add `Read(...)` and `Edit(...)` - no `Write(...)`; `Edit()` already governs Write (and, if you run the hook, add the filename fragment to its regex). Common additions:
 
 | Pattern | Catches |
 |---|---|
