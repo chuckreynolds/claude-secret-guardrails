@@ -1,0 +1,28 @@
+name: Missed file pattern
+description: A secret filename this repo should deny
+title: "pattern: "
+labels: ["pattern"]
+body:
+  - type: input
+    id: pattern
+    attributes:
+      label: Path or glob
+      description: The filename or glob to add (Claude Code dialect, e.g. //**/.netrc).
+      placeholder: "//**/.netrc"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is secret
+      placeholder: npm auth tokens, often committed by accident
+    validations:
+      required: true
+  - type: input
+    id: claude_version
+    attributes:
+      label: Claude Code version
+      placeholder: "2.1.215"
+  - type: markdown
+    attributes:
+      value: Do not paste real secret values.

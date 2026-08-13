@@ -1,0 +1,23 @@
+name: Docs mismatch
+description: README disagrees with current Claude Code
+title: "docs: "
+labels: ["docs"]
+body:
+  - type: input
+    id: claude_version
+    attributes:
+      label: Claude Code version
+    validations:
+      required: true
+  - type: textarea
+    id: claimed
+    attributes:
+      label: What the README says
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What Claude Code actually did
+    validations:
+      required: true

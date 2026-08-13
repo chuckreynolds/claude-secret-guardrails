@@ -1,0 +1,49 @@
+name: Deny failed
+description: A path or command that should have been blocked
+title: "deny failed: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you tried
+      description: The tool or command (redact values). Example - Read on `.env`, `cat .env`, or `python -c "open('.env')"`.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened
+      description: Did it succeed, prompt, or deny? Quote the error if you got one.
+    validations:
+      required: true
+  - type: input
+    id: claude_version
+    attributes:
+      label: Claude Code version
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - other
+    validations:
+      required: true
+  - type: dropdown
+    id: sandbox
+    attributes:
+      label: Is the Bash sandbox on?
+      options:
+        - "yes"
+        - "no"
+        - not sure
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Do not paste real secret values. Re-run the README smoke test after any pattern edit.

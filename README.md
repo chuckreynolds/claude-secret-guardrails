@@ -384,13 +384,14 @@ Why this repo no longer enumerates `Bash(...)` readers (from the Claude Code doc
 
 ## Contributing
 
-Found a missed file pattern, a better approach, or want to add support for another tool? [Open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues). If you change the deny rules, update the README snippet, `settings-snippet.json`, and `.claude/settings.json` together - all three must stay identical.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: [open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues/new/choose). If you change the deny rules, update the README snippet, `settings-snippet.json`, and `.claude/settings.json` together - all three must stay identical.
 
 ## License
 
 [MIT](LICENSE).
 
-
 ---
+
+Using Grok as well? There is a sibling starter: [grok-secret-guardrails](https://github.com/chuckreynolds/grok-secret-guardrails). The file inventory is similar; the rule dialect is not interchangeable.
 
 _The `~/.claude/rules/preferences.md` idea is from [Tips for safer Claude coding](https://anatolinicolae.com/tips-for-safer-claude-coding/) by Anatoli Nicolae._
