@@ -24,7 +24,16 @@
       "Read(~/.ssh/**)",
       "Edit(~/.ssh/**)",
       "Read(~/.aws/credentials)",
-      "Edit(~/.aws/credentials)"
+      "Edit(~/.aws/credentials)",
+      "Read(//**/.git-credentials)",
+      "Edit(//**/.git-credentials)",
+      "Read(//**/.git/config)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/settings.local.json)",
+      "Edit(.claude/hooks/**)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.claude/settings.local.json)",
+      "Edit(~/.claude/hooks/**)"
     ]
   }
 }

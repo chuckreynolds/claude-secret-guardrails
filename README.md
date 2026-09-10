@@ -54,8 +54,10 @@ The rest of this README documents the tool-side row (the deny rules) plus pointe
 | `//**/id_rsa*`, `//**/id_ed25519*`, `//**/id_ecdsa*`, `//**/id_dsa*` | all default SSH private keys, wherever they live | Covers every default key type (`id_ed25519` is the modern default); also catches the harmless `.pub` halves |
 | `~/.ssh/**` | your whole SSH dir | Custom-named keys, `config`, `known_hosts` - things the `id_*` globs miss |
 | `~/.aws/credentials` | AWS SDK long-lived creds | Not covered by any filename glob above |
+| `//**/.git-credentials`, `//**/.git/config` (read only) | stored git HTTP creds; a remote URL carrying a token | `git credential-store` writes the first; the second is read-only because git itself rewrites it (`git remote set-url`) and the Read tool is the leak path |
+| `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/**`, and the same three under `~/.claude/` (edit only) | the files these rules live in | A session that can edit its own permission files can delete every rule above. See [Guarding the guardrail](#guarding-the-guardrail) |
 
-Each pattern gets two rules: `Read(...)` and `Edit(...)`. There is deliberately **no** `Write(...)` rule - file-permission checks match only `Read()` and `Edit()` rules, and a single `Edit()` rule already covers *every* built-in file-editing tool (Edit, Write, NotebookEdit, and any future one), so it stops Claude modifying an existing secret file **and** creating a malicious one in your tree. Since v2.1.210, a `Write(path)` rule does nothing except emit a startup warning that the rule is unmatched.
+Each secret-file pattern gets two rules: `Read(...)` and `Edit(...)`. Two deliberate exceptions: `.git/config` is `Read` only (see the table), and the [self-tamper rows](#guarding-the-guardrail) are `Edit` only, since reading your own settings is how `/permissions` works. There is deliberately **no** `Write(...)` rule - file-permission checks match only `Read()` and `Edit()` rules, and a single `Edit()` rule already covers *every* built-in file-editing tool (Edit, Write, NotebookEdit, and any future one), so it stops Claude modifying an existing secret file **and** creating a malicious one in your tree. Since v2.1.210, a `Write(path)` rule does nothing except emit a startup warning that the rule is unmatched.
 
 Current builds also apply these rules to **Bash command analysis** (observed on v2.1.215; treat it as bonus coverage, not contract). Literal path arguments of shell read commands are checked against `Read()` denies - `cat .env` and `ls .env*` are refused, and a path stashed in a shell variable within the same command string still gets caught - and output-redirect targets are checked against `Edit()` denies, so `echo FAKE=1 > .env` is refused too. It is string analysis, not an OS boundary: `cat < .env` already slips through it. That is why the [sandbox](#the-real-boundary-sandboxing) stays load-bearing - see also [the footnote on Bash denies](#a-note-on-bashcat--denies).
 
@@ -67,17 +69,14 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
     "deny": [
       "Read(//**/.env*)",
       "Edit(//**/.env*)",
-
       "Read(//**/*.tfvars)",
       "Edit(//**/*.tfvars)",
       "Read(//**/*.tfvars.json)",
       "Edit(//**/*.tfvars.json)",
-
       "Read(//**/.tokens.json)",
       "Edit(//**/.tokens.json)",
       "Read(//**/credentials.json)",
       "Edit(//**/credentials.json)",
-
       "Read(//**/*.pem)",
       "Edit(//**/*.pem)",
       "Read(//**/id_rsa*)",
@@ -88,11 +87,19 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
       "Edit(//**/id_ecdsa*)",
       "Read(//**/id_dsa*)",
       "Edit(//**/id_dsa*)",
-
       "Read(~/.ssh/**)",
       "Edit(~/.ssh/**)",
       "Read(~/.aws/credentials)",
-      "Edit(~/.aws/credentials)"
+      "Edit(~/.aws/credentials)",
+      "Read(//**/.git-credentials)",
+      "Edit(//**/.git-credentials)",
+      "Read(//**/.git/config)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/settings.local.json)",
+      "Edit(.claude/hooks/**)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.claude/settings.local.json)",
+      "Edit(~/.claude/hooks/**)"
     ]
   }
 }
@@ -129,7 +136,7 @@ cp ~/.claude/settings.json ~/.claude/settings.json.bak
 jq -s '.[0].permissions.deny = (((.[0].permissions.deny // []) + .[1].permissions.deny) | unique) | .[0]' \
   ~/.claude/settings.json /tmp/csg-snippet.json > /tmp/csg-merged.json \
   && mv /tmp/csg-merged.json ~/.claude/settings.json
-jq '.permissions.deny | length' ~/.claude/settings.json   # 24 on a fresh setup
+jq '.permissions.deny | length' ~/.claude/settings.json   # 33 on a fresh setup
 ```
 
 The merge unions and sorts the `deny` array (rule order carries no meaning in Claude Code), touches no other key, and keeps your previous file at `~/.claude/settings.json.bak`.
@@ -284,7 +291,7 @@ cmd="$(jq -r '.tool_input.command // ""')"
 scan="${cmd//.env.example/}"
 
 # Filename fragments that should not appear in a Bash command.
-secrets='\.env([^[:alnum:]]|$)|\.envrc|\.tfvars|\.tokens\.json|credentials\.json|\.pem([^[:alnum:]]|$)|id_(rsa|ed25519|ecdsa|dsa)|\.ssh/|\.aws/credentials|\.npmrc|\.netrc|\.git-credentials'
+secrets='\.env([^[:alnum:]]|$)|\.envrc|\.tfvars|\.tokens\.json|credentials\.json|\.pem([^[:alnum:]]|$)|id_(rsa|ed25519|ecdsa|dsa)|\.ssh/|\.aws/credentials|\.npmrc|\.netrc|\.git-credentials|\.git/config'
 
 if printf '%s' "$scan" | grep -Eq "$secrets"; then
   echo "Blocked by block-secret-reads.sh: command references a likely secret file." >&2
@@ -294,6 +301,32 @@ exit 0
 ```
 
 Notes: exit 2 blocks, exit 0 allows (or print `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` and exit 0). A hook cannot override permission rules - `deny` and `ask` rules are evaluated regardless of what the hook returns. The reverse is not true: a hook returning `"allow"` can auto-approve a call that no rule covers, so treat hook scripts as trusted config. This one fails open if `jq` is missing (acceptable for a tripwire), and stripping `.env.example` also hides `.env.example.bak` from the scan (the file-tool denies still cover that name). It runs on every Bash call, so keep it fast.
+
+## Guarding the guardrail
+
+Every rule on this page lives in a file Claude Code can edit. A session that is prompt-injected, or just trying hard to finish a task, can open `~/.claude/settings.json` with the Edit tool and remove the deny list, or drop a `PreToolUse` hook into `~/.claude/hooks/` that runs on every later session. The snippet therefore denies `Edit` on its own homes: `.claude/settings.json`, `.claude/settings.local.json` and `.claude/hooks/**` in the project, and the same three under `~/.claude/`. The idea is borrowed from Wikimedia's [wmf-claude](https://gitlab.wikimedia.org/repos/product-safety-and-integrity/wmf-claude) permission set, which also fences `~/.claude/plugins`, `agents` and `skills`; those are left out here because writing a skill with Claude's help is a normal thing to do, and a hook is the only one of the three that runs unasked.
+
+What this costs: Claude can no longer change your permission rules for you. Adding an allow rule, or the next pattern from the [Customize](#customize) table, is a hand edit or a `claude config` command. The `/permissions` UI still works, because it is the harness writing the file, not a tool call. Project-scoped tools that write `.claude/settings.json` on your behalf are blocked the same way, which is the intended trade.
+
+Two things the rule does not do. It is a tool gate like every other rule here, so a Bash subprocess can still write the file (the [sandbox](#the-real-boundary-sandboxing) covers that, if `~/.claude` is inside its `denyWrite`). And it cannot protect [managed settings](#team-tier-managed-settings), which need no protecting: they live outside the user's home and override everything.
+
+### Optional: two exec-vector rules
+
+The wmf-claude set also carries a handful of `Bash` denies that are not about secret files but about turning a file write into code execution. They are worth knowing about; they are not in the snippet, because `Bash` patterns match the command string and are [fragile by design](#a-note-on-bashcat--denies):
+
+```json
+"Bash(git config core.hooksPath:*)",
+"Bash(find * -exec*)",
+"Bash(find * -execdir*)",
+"Bash(find * -delete*)",
+"Bash(find * -ok*)",
+"Bash(find * -okdir*)",
+"Bash(find * -fprint*)"
+```
+
+The first stops a session pointing git hooks at a directory it controls, which is persistence across every later commit. The `find` set leaves the read-only traversal forms alone and blocks the ones that execute or delete, since `find -exec` is a shell escape that no reader-oriented rule sees.
+
+One syntax note, verified on v2.1.267: wmf-claude writes the `find` rules as `Bash(find:* -exec*)`, and in that form they never fire (`find . -exec echo {} \;` ran). The `:*` prefix form takes the whole remainder as the prefix, so nothing after it can match. `Bash(find * -exec*)` is a plain glob and does fire, while `find . -print` stays allowed. The `hooksPath` rule works as written because the command really does start with that prefix. Smoke-test any `Bash` rule the same way; a pattern that matches nothing is silent.
 
 ## Team tier: managed settings
 
@@ -337,7 +370,6 @@ If Claude needs to know which env vars a service expects, commit the placeholder
 | `//**/.netrc`, `//**/_netrc` | HTTP auth |
 | `//**/.npmrc` | npm auth tokens |
 | `//**/.pypirc` | PyPI tokens |
-| `//**/.git-credentials` | stored git HTTP creds |
 | `//**/.htpasswd` | basic-auth hashes |
 | `//**/*service-account*.json` | GCP service-account keys |
 | `//**/kubeconfig` | Kubernetes cluster creds by filename |
