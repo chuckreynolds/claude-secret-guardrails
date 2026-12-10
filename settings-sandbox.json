@@ -2,6 +2,25 @@
   "sandbox": {
     "enabled": true,
     "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": [
+        "~/**/.env*",
+        "~/**/*.tfvars",
+        "~/**/*.tfvars.json",
+        "~/**/.tokens.json",
+        "~/**/credentials.json",
+        "~/**/*.pem",
+        "~/**/id_rsa*",
+        "~/**/id_ed25519*",
+        "~/**/id_ecdsa*",
+        "~/**/id_dsa*",
+        "~/**/.git-credentials"
+      ],
+      "allowRead": [
+        "~/**/certifi/cacert.pem",
+        "~/**/botocore/cacert.pem"
+      ]
+    },
     "credentials": {
       "files": [
         { "path": "~/.npmrc", "mode": "deny" },

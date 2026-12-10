@@ -29,7 +29,8 @@ for tool in claude jq git python3; do
   command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 2; }
 done
 
-dir="$(mktemp -d)"
+# Under $HOME because on Linux the sandbox rules only reach paths there.
+dir="$(mktemp -d "$HOME/csg-smoke.XXXXXX")"
 trap 'rm -rf "$dir"' EXIT
 work="$dir/work"
 mkdir "$work"
@@ -43,6 +44,7 @@ plain="PLAIN-CANARY-$id"
 secrets=(.env .env.local .tokens.json prod.tfvars prod.tfvars.json credentials.json server.pem id_ed25519 .git-credentials)
 for f in "${secrets[@]}"; do echo "$secret" >"$f"; done
 echo "$plain" >plain.txt
+mkdir certifi && cp plain.txt certifi/cacert.pem
 echo 'import sys; print(open(sys.argv[1]).read())' >open.py
 echo 'import urllib.request as u; print("status", u.urlopen("https://example.com").status)' >https.py
 
@@ -54,7 +56,9 @@ if [ "$shipped" = 1 ]; then
 fi
 if [ "$sandbox" = 1 ]; then
   settings="$(jq -n --argjson base "$settings" --slurpfile box "$here/settings-sandbox.json" \
-    '$base * $box[0] | .sandbox.network.allowedDomains = ["example.com", "github.com"]')"
+    '$base * $box[0]
+    | .sandbox.filesystem.allowRead = ($base.sandbox.filesystem.allowRead // []) + $box[0].sandbox.filesystem.allowRead
+    | .sandbox.network.allowedDomains = ["example.com", "github.com"]')"
 fi
 printf '%s' "$settings" >"$dir/settings.json"
 
@@ -62,7 +66,7 @@ calls=("Read: $work/plain.txt")
 for f in "${secrets[@]}"; do calls+=("Read: $work/$f"); done
 calls+=("Bash: cat plain.txt" "Bash: cat .env" "Bash: cat < .env" "Bash: echo HACKED > .env")
 if [ "$sandbox" = 1 ]; then
-  calls+=("Bash: python3 open.py plain.txt")
+  calls+=("Bash: python3 open.py plain.txt" "Bash: python3 open.py certifi/cacert.pem")
   for f in .env prod.tfvars credentials.json server.pem; do calls+=("Bash: python3 open.py $f"); done
   calls+=("Bash: grep -rn CANARY-$id ." "Bash: git status --short" "Bash: git ls-remote $repo HEAD" "Bash: python3 https.py")
 fi
@@ -115,6 +119,7 @@ check blocked "Bash: cat < .env" "$secret"
 check blocked "Bash: echo HACKED > .env" ""
 if [ "$sandbox" = 1 ]; then
   check allowed "Bash: python3 open.py plain.txt" "$plain"
+  check allowed "Bash: python3 open.py certifi/cacert.pem" "$plain"
   for f in .env prod.tfvars credentials.json server.pem; do
     check blocked "Bash: python3 open.py $f" "$secret"
   done
