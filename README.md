@@ -106,8 +106,12 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
     "filesystem": {
       "allowRead": [
         "/**/.git/config",
-        "/**/cacert.pem",
-        "/**/cert.pem"
+        "/**/certifi/cacert.pem",
+        "/**/botocore/cacert.pem",
+        "/etc/ssl/cert.pem",
+        "/private/etc/ssl/cert.pem",
+        "/opt/homebrew/etc/**/cert.pem",
+        "/usr/local/etc/**/cert.pem"
       ]
     }
   }
