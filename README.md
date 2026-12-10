@@ -106,6 +106,7 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
     "filesystem": {
       "allowRead": [
         "/**/.git/config",
+        "/**/claude-host-*/command-ca-*.pem",
         "/**/certifi/cacert.pem",
         "/**/botocore/cacert.pem",
         "/etc/ssl/cert.pem",
