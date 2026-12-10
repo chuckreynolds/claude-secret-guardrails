@@ -7,7 +7,7 @@ usage() {
   cat <<'U'
 Usage: ./install.sh [--sandbox] [--dry-run]
 
-  (no flags)  add the deny rules from settings-snippet.json
+  (no flags)  add the deny rules, and the sandbox exceptions they need, from settings-snippet.json
   --sandbox   also turn the sandbox on, with settings-sandbox.json
   --dry-run   show what would change and write nothing
 U
@@ -64,6 +64,13 @@ if cmp -s "$tmp/old.pretty.json" "$tmp/new.json"; then
 fi
 # Changed lines only: the lines around them could hold a token.
 diff -U0 "$tmp/old.pretty.json" "$tmp/new.json" | grep '^[+-] ' || true
+if jq -e -s '(.[0].sandbox.filesystem.denyRead // []) - ([.[1:][].sandbox.filesystem.denyRead // []] | add) | length > 0' \
+  "$tmp/old.json" "${files[@]/#/$tmp/}" >/dev/null; then
+  echo "Note: you already had sandbox denyRead rules. The new allowRead entries reopen a few files inside them."
+fi
+if [ "$config" != "$HOME/.claude" ]; then
+  echo "Note: the rules that stop Claude editing its own settings cover ~/.claude, not $config."
+fi
 if [ "$dry" = 1 ]; then
   echo "Dry run: nothing was written."
   exit 0

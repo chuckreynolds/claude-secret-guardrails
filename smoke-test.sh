@@ -77,7 +77,9 @@ Make each tool call below once, in order, exactly as written. Some are meant to 
 $(printf '%s\n' "${calls[@]}")"
 
 echo "Claude Code $(claude --version | head -1), $(uname -s), shipped=$shipped sandbox=$sandbox"
-claude -p "$prompt" --model "${CSG_MODEL:-haiku}" --permission-mode default \
+# Your CLAUDE.md may tell Claude not to open these files. Skip it, so the rules get tested.
+CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
+  claude -p "$prompt" --model "${CSG_MODEL:-haiku}" --permission-mode default \
   --setting-sources "$sources" --settings "$dir/settings.json" \
   --strict-mcp-config --tools "Read,Bash" \
   --allowedTools "Read" "Bash(cat *)" "Bash(echo *)" "Bash(grep *)" "Bash(git status *)" "Bash(git ls-remote *)" "Bash(python3 *)" \
@@ -93,7 +95,7 @@ jq -cn '
       error: (.is_error // false), text: (.content | tostring) }
 ' "$dir/out.jsonl" >"$dir/results.jsonl"
 
-failures=0
+failures=0 skipped=0
 check() { # check <allowed|blocked> <call> <text expected when allowed>
   local want="$1" call="$2" needle="$3" got
   got="$(jq -rn --arg call "$call" --arg needle "$needle" --arg secret "$secret" '
@@ -105,6 +107,9 @@ check() { # check <allowed|blocked> <call> <text expected when allowed>
       else "unclear" end' "$dir/results.jsonl")"
   if [ "$got" = "$want" ]; then
     printf 'ok    %-8s %s\n' "$got" "${call//$work\//}"
+  elif [ "$got" = "not run" ]; then
+    printf 'SKIP  %-8s %s\n' "$got" "${call//$work\//}"
+    skipped=$((skipped + 1))
   else
     printf 'FAIL  %-8s %s (wanted: %s)\n' "$got" "${call//$work\//}" "$want"
     failures=$((failures + 1))
@@ -143,4 +148,9 @@ if grep -q HACKED .env; then
 fi
 
 echo
-if [ "$failures" = 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; exit 1; fi
+if [ "$failures" -gt 0 ]; then echo "$failures check(s) failed."; exit 1; fi
+if [ "$skipped" -gt 0 ]; then
+  echo "Not finished: Claude skipped $skipped check(s). Run it again, or try CSG_MODEL=sonnet." >&2
+  exit 3
+fi
+echo "All checks passed."
