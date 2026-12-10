@@ -101,9 +101,20 @@ Current builds also apply these rules to **Bash command analysis** (observed on 
       "Edit(~/.claude/settings.local.json)",
       "Edit(~/.claude/hooks/**)"
     ]
+  },
+  "sandbox": {
+    "filesystem": {
+      "allowRead": [
+        "/**/.git/config",
+        "/**/cacert.pem",
+        "/**/cert.pem"
+      ]
+    }
   }
 }
 ```
+
+The `sandbox.filesystem.allowRead` entries do nothing until you turn the [sandbox](#the-real-boundary-sandboxing) on. With it on, Claude Code adds every `Read` deny to the sandbox's `denyRead`, so without them the `.git/config` rule stops `git` from starting and the `*.pem` rule hides the public CA bundles Python needs for HTTPS (both observed on v2.1.345, macOS). The Read tool still refuses these files. Sandboxed scripts can read them.
 
 This exact block also ships as [`settings-snippet.json`](settings-snippet.json) at the repo root, for the curl and agent install paths below. The two are kept in sync.
 
@@ -133,13 +144,16 @@ Deny rules also check **symlink targets**: a symlink inside your project pointin
 mkdir -p ~/.claude && [ -f ~/.claude/settings.json ] || echo '{}' > ~/.claude/settings.json
 curl -fsSL https://raw.githubusercontent.com/chuckreynolds/claude-secret-guardrails/main/settings-snippet.json -o /tmp/csg-snippet.json
 cp ~/.claude/settings.json ~/.claude/settings.json.bak
-jq -s '.[0].permissions.deny = (((.[0].permissions.deny // []) + .[1].permissions.deny) | unique) | .[0]' \
+jq -s 'def union($a; $b): (($a // []) + ($b // [])) | unique;
+  .[0] as $mine | .[1] as $new | $mine
+  | .permissions.deny = union($mine.permissions.deny; $new.permissions.deny)
+  | .sandbox.filesystem.allowRead = union($mine.sandbox.filesystem.allowRead; $new.sandbox.filesystem.allowRead)' \
   ~/.claude/settings.json /tmp/csg-snippet.json > /tmp/csg-merged.json \
   && mv /tmp/csg-merged.json ~/.claude/settings.json
 jq '.permissions.deny | length' ~/.claude/settings.json   # 33 on a fresh setup
 ```
 
-The merge unions and sorts the `deny` array (rule order carries no meaning in Claude Code), touches no other key, and keeps your previous file at `~/.claude/settings.json.bak`.
+The merge unions and sorts the `deny` and `allowRead` arrays, touches no other key, and keeps your previous file at `~/.claude/settings.json.bak`.
 
 **By hand.** Merge the snippet above into `~/.claude/settings.json` yourself. **Don't replace the file** - preserve any existing keys (`enabledPlugins`, `attribution`, etc.), and if you already have a `permissions` block, append to its `deny` array.
 

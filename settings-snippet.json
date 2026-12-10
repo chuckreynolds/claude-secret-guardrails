@@ -35,5 +35,14 @@
       "Edit(~/.claude/settings.local.json)",
       "Edit(~/.claude/hooks/**)"
     ]
+  },
+  "sandbox": {
+    "filesystem": {
+      "allowRead": [
+        "/**/.git/config",
+        "/**/cacert.pem",
+        "/**/cert.pem"
+      ]
+    }
   }
 }
