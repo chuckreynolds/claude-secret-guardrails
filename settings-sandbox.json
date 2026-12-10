@@ -6,10 +6,15 @@
       "files": [
         { "path": "~/.npmrc", "mode": "deny" },
         { "path": "~/.docker/config.json", "mode": "deny" },
-        { "path": "~/.kube", "mode": "deny" }
+        { "path": "~/.kube", "mode": "deny" },
+        { "path": "~/.netrc", "mode": "deny" },
+        { "path": "~/.pypirc", "mode": "deny" }
       ],
       "envVars": [
         { "name": "ANTHROPIC_API_KEY", "mode": "deny" },
+        { "name": "ANTHROPIC_AUTH_TOKEN", "mode": "deny" },
+        { "name": "CLAUDE_CODE_OAUTH_TOKEN", "mode": "deny" },
+        { "name": "GEMINI_API_KEY", "mode": "deny" },
         { "name": "OPENAI_API_KEY", "mode": "deny" },
         { "name": "AWS_ACCESS_KEY_ID", "mode": "deny" },
         { "name": "AWS_SECRET_ACCESS_KEY", "mode": "deny" },
@@ -17,7 +22,9 @@
         { "name": "GITHUB_TOKEN", "mode": "deny" },
         { "name": "GH_TOKEN", "mode": "deny" },
         { "name": "GITLAB_TOKEN", "mode": "deny" },
-        { "name": "NPM_TOKEN", "mode": "deny" }
+        { "name": "GH_ENTERPRISE_TOKEN", "mode": "deny" },
+        { "name": "NPM_TOKEN", "mode": "deny" },
+        { "name": "NODE_AUTH_TOKEN", "mode": "deny" }
       ]
     }
   }
