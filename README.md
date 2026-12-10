@@ -22,7 +22,9 @@ cd claude-secret-guardrails
 ./install.sh --sandbox  # deny rules, plus the sandbox (recommended)
 ```
 
-It merges into `~/.claude/settings.json`, keeps what you already have, and saves a backup. Add `--dry-run` to preview. To update, pull and run it again.
+On native Windows, copy the rules from [`settings-snippet.json`](settings-snippet.json) into `~/.claude/settings.json` by hand.
+
+The installer merges into `~/.claude/settings.json`, keeps what you already have, and saves a backup. Add `--dry-run` to preview. To update, pull and run it again.
 
 Don't ask Claude to run it: the rules stop Claude from editing its own settings, on purpose.
 
@@ -68,8 +70,9 @@ With the sandbox on, Claude Code [adds your `Read` deny rules to it](https://cod
 
 - **Your own code can't read secrets either.** A dev server or test that loads `.env` fails when Claude runs it. Run it yourself.
 - **Some tools don't work in the sandbox.** `docker` never does, and `gh`, `terraform` or Git over SSH may not. Add the ones you trust to [`sandbox.excludedCommands`](https://code.claude.com/docs/en/sandboxing#run-commands-outside-the-sandbox-with-excludedcommands).
-- **The snippet has to make exceptions.** On their own, the `.git/config` and `*.pem` rules break Git and HTTPS in the sandbox. `sandbox.filesystem.allowRead` reopens those files for shell commands only, so use a credential helper instead of a token in a remote URL.
+- **The snippet has to make exceptions.** On their own, the `.git/config` and `*.pem` rules break Git and HTTPS in the sandbox. `sandbox.filesystem.allowRead` reopens those files for shell commands only, so use a credential helper instead of a token in a remote URL. We found these by testing 2.1.345, and an update could change them. If a command reports a certificate error, add its certificate bundle to `allowRead`.
 - **Linux ignores `//**/` patterns in the sandbox.** `settings-sandbox.json` repeats them from `~/`, so secrets outside your home folder aren't covered, and a script can still create a new secret file.
+- **Hidden logins and tokens stop working there.** Tools such as `npm`, `kubectl` and `gh` can't sign in with them inside the sandbox.
 - **A project can make exceptions too.** Its `allowRead` can reopen a file to shell commands that your settings deny. The Read tool still refuses it.
 
 For a stricter setup, set [`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories) to `true`. Claude then can't read outside the current project, and project exceptions are ignored. It also stops Claude from looking at your other repos.
@@ -96,6 +99,8 @@ Users can edit their own settings. To enforce these rules, put them in [managed 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), or [open an issue](https://github.com/chuckreynolds/claude-secret-guardrails/issues/new/choose).
+
+The rules that protect Claude Code's own settings are based on Wikimedia's [wmf-claude](https://gitlab.wikimedia.org/repos/product-safety-and-integrity/wmf-claude).
 
 Using Grok? See [grok-secret-guardrails](https://github.com/chuckreynolds/grok-secret-guardrails). The rules aren't interchangeable.
 

@@ -46,4 +46,4 @@ body:
       required: true
   - type: markdown
     attributes:
-      value: Do not paste real secret values. Re-run the README smoke test after any pattern edit.
+      value: Do not paste real secret values. If you can, include the output of `./smoke-test.sh --sandbox`.
