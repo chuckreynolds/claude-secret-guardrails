@@ -16,12 +16,13 @@ Include Claude Code's version, your OS, and whether the Bash sandbox is on. Do n
 
 ## Pull requests
 
-If you change the deny rules, update all three together:
+If you change the deny rules:
 
-- the README snippet
-- `settings-snippet.json`
-- `.claude/settings.json`
+1. Edit `settings-snippet.json`, then copy it over `.claude/settings.json`. The two must stay identical.
+2. Add the same filename under `denyRead` in `settings-sandbox.json`, starting with `~/**/`. Linux needs it.
+3. Update the "What's blocked" table in the README.
+4. Run `./smoke-test.sh --shipped --sandbox`, and say in the pull request which OS and Claude Code version you ran it on.
 
-All three must stay identical. Then update the "what's blocked" table.
+If a pattern could match a file that common tools need, such as a certificate bundle, check that those tools still work in the sandbox. Every `Read` deny also applies to them there.
 
-Keep patterns on the gitignore spec. Use `//**/` for "this filename, anywhere on disk" and `~/` for a known home-dir location. Extglob (`?(...)`, `!(...)`) is not supported and fails silently - re-run the README smoke test after any pattern edit.
+Patterns use gitignore syntax. Use `//**/` for "this filename, anywhere on disk" and `~/` for a known home-dir location. Extglob (`?(...)`, `!(...)`) never matches, and fails silently.
