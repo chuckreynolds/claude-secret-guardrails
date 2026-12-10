@@ -35,5 +35,19 @@
       "Edit(~/.claude/settings.local.json)",
       "Edit(~/.claude/hooks/**)"
     ]
+  },
+  "sandbox": {
+    "filesystem": {
+      "allowRead": [
+        "/**/.git/config",
+        "/**/claude-host-*/command-ca-*.pem",
+        "/**/certifi/cacert.pem",
+        "/**/botocore/cacert.pem",
+        "/etc/ssl/cert.pem",
+        "/private/etc/ssl/cert.pem",
+        "/opt/homebrew/etc/**/cert.pem",
+        "/usr/local/etc/**/cert.pem"
+      ]
+    }
   }
 }
